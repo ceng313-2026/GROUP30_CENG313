@@ -144,6 +144,8 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 08-11-2026 | Ümmügülsüm Çiftçi | PDF extraction made robust to broken pages (pypdf on Kaggle); Kaggle notebook and first submission (B0) |
 | 09-11-2026 | Ümmügülsüm Çiftçi | Kaggle results added to README (public 0.480, private 0.319) |
 | 13-11-2026 | Ümmügülsüm Çiftçi | Notebook restructured into the 7 required sections: problem definition, data overview, preprocessing, interpretation of every plot, conclusion |
+| 02-12-2026 | Ümmügülsüm Çiftçi | updated data and utils |
+
 
 
 ## Kaggle submission history
