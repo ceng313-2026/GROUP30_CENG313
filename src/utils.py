@@ -35,6 +35,16 @@ ACCESSION_PATTERNS: dict[str, re.Pattern] = {
     "GenBank": re.compile(r"\b([A-Z]{2}\d{6}|[A-Z]\d{5})(?:\.\d)?\b"),
 }
 
+# Assignment 2: accession families that the EDA found missing (Assignment 1, Section 3.3).
+# Kept in a separate dictionary so that their effect can be measured in the ablation.
+EXTRA_PATTERNS: dict[str, re.Pattern] = {
+    "GISAID_EPI": re.compile(r"\b(EPI\d{5,9})\b"),
+    "PRIDE": re.compile(r"\b(PXD\d{6})\b"),
+    "HPA": re.compile(r"\b((?:HPA|CAB)\d{6})\b"),
+    "BioModels": re.compile(r"\b(MODEL\d{10})\b"),
+    "CATH": re.compile(r"\b([1-6]\.\d{1,3}\.\d{1,4}\.\d{1,5})\b"),
+}
+
 _DOI_PREFIX_STRIP = re.compile(r"^(?:https?://)?(?:dx\.)?(?:doi\.org/)|^doi:\s*", re.I)
 
 
@@ -73,8 +83,9 @@ def doi_prefix(dataset_id: str) -> str | None:
     return m.group(1) if m else None
 
 
-def accession_family(dataset_id: str) -> str:
-    for name, pat in ACCESSION_PATTERNS.items():
+def accession_family(dataset_id: str, extra_patterns: bool = False) -> str:
+    patterns = {**EXTRA_PATTERNS, **ACCESSION_PATTERNS} if extra_patterns else ACCESSION_PATTERNS
+    for name, pat in patterns.items():
         if pat.fullmatch(str(dataset_id)) or pat.search(str(dataset_id)):
             return name
     return "Other"
@@ -89,7 +100,7 @@ def article_doi(article_id: str) -> str:
 # Candidate extraction
 # --------------------------------------------------------------------------- #
 def find_candidates(article_id: str, text: str, window: int = 250,
-                    ref_start: int | None = None) -> list[dict]:
+                    ref_start: int | None = None, extra_patterns: bool = False) -> list[dict]:
     """Return every DOI / accession match in the text with its context.
 
     One row per *mention*; the same dataset_id can appear several times.
@@ -118,18 +129,20 @@ def find_candidates(article_id: str, text: str, window: int = 250,
             continue
         add(ds, "DOI", doi_prefix(ds), m.start(), m.end())
 
-    for name, pat in ACCESSION_PATTERNS.items():
+    patterns = {**EXTRA_PATTERNS, **ACCESSION_PATTERNS} if extra_patterns else ACCESSION_PATTERNS
+    for name, pat in patterns.items():
         for m in pat.finditer(text):
             ds = m.group(1).upper() if name == "PDB" else m.group(1)
             add(ds, "Accession", name, m.start(1), m.end(1))
     return rows
 
 
-def build_candidates(texts: dict[str, str], window: int = 250, ref_start_fn=None) -> pd.DataFrame:
+def build_candidates(texts: dict[str, str], window: int = 250, ref_start_fn=None,
+                     extra_patterns: bool = False) -> pd.DataFrame:
     rows = []
     for aid, text in texts.items():
         rs = ref_start_fn(text) if ref_start_fn else None
-        rows.extend(find_candidates(aid, text, window, rs))
+        rows.extend(find_candidates(aid, text, window, rs, extra_patterns))
     cols = ["article_id", "dataset_id", "kind", "pattern", "start", "rel_pos", "in_references", "context"]
     return pd.DataFrame(rows, columns=cols)
 
@@ -171,3 +184,33 @@ def make_submission(pred: pd.DataFrame, path: str = "submission.csv") -> pd.Data
 def set_seed(seed: int = 42) -> None:
     random.seed(seed)
     np.random.seed(seed)
+
+
+# --------------------------------------------------------------------------- #
+# Plotting (Assignment 2)
+# --------------------------------------------------------------------------- #
+def plot_scores(results: pd.DataFrame, metrics=("precision", "recall", "f1"), title: str = "", ax=None):
+    """Horizontal grouped bar chart of precision / recall / F1 for several models.
+
+    `results` is indexed by model name and has one column per metric.
+    """
+    import matplotlib.pyplot as plt
+
+    shades = {"precision": "#86b6ef", "recall": "#2a78d6", "f1": "#184f95"}
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 0.55 * len(results) + 1.2))
+    y = np.arange(len(results))
+    h = 0.8 / len(metrics)
+    for i, m in enumerate(metrics):
+        vals = results[m].astype(float).values
+        ax.barh(y + (i - (len(metrics) - 1) / 2) * h, vals, height=h * 0.9, color=shades.get(m), label=m)
+        if m == "f1":
+            for yy, v in zip(y, vals):
+                ax.text(v + 0.01, yy + (i - (len(metrics) - 1) / 2) * h, f"{v:.3f}", va="center", fontsize=8)
+    ax.set_yticks(y, results.index)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1.08)
+    ax.set_title(title, pad=22)
+    ax.legend(frameon=False, ncol=len(metrics), loc="lower center", bbox_to_anchor=(0.5, 1.0))
+    ax.spines[["top", "right"]].set_visible(False)
+    return ax
