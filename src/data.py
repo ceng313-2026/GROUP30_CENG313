@@ -160,19 +160,30 @@ _HYPHEN_BREAK = re.compile(r"(\w)-\n(\w)")
 _DOI_BREAK = re.compile(r"(10\.\d{4,9}/\S*(?:[/_-][ \t]*\n[ \t]*(?=\w)|\.[ \t]*\n[ \t]*(?=[a-z0-9])))")
 
 
-def clean_text(text: str) -> str:
+# Assignment 2: DOIs with spaces around "." and "/" (e.g. "10 .17862 /cranfield .rd .19146182 .v1"),
+# found in Assignment 1, Section 3.5. Only spans that start like a DOI are changed.
+_SPACED_DOI = re.compile(r"\b10\s*\.\s*\d{4,9}\s*/\s*[^\s\"<>]+(?:\s+[./][^\s\"<>]+)*")
+
+
+def repair_spaced_dois(text: str) -> str:
+    """'10 .17862 /cranfield .rd .19146182' -> '10.17862/cranfield.rd.19146182'."""
+    return _SPACED_DOI.sub(lambda m: re.sub(r"\s+", "", m.group(0)), text)
+
+
+def clean_text(text: str, repair_dois: bool = False) -> str:
     """Normalise text so that identifiers are not split by layout artefacts."""
     text = unicodedata.normalize("NFKC", text)
-    for dash in ("\u2010", "\u2011", "\u2013", "\u2014"):
-        text = text.replace(dash, "-")
-    text = text.replace("\u00ad", "")              # soft hyphen
+    text = text.replace("‐", "-").replace("‑", "-").replace("–", "-").replace("—", "-")
+    text = text.replace("­", "")              # soft hyphen
     text = _DOI_BREAK.sub(lambda m: re.sub(r"\s+", "", m.group(1)), text)  # DOI broken over a line end
     text = _HYPHEN_BREAK.sub(r"\1-\2", text)       # keep hyphen, drop line break
     text = re.sub(r"\s+", " ", text)
+    if repair_dois:
+        text = repair_spaced_dois(text)
     return text.strip()
 
 
-def article_text(row: dict, source: str = "both") -> str:
+def article_text(row: dict, source: str = "both", repair_dois: bool = False) -> str:
     """Text of one article. source in {"pdf", "xml", "both", "xml_first"}."""
     pdf_path, xml_path = row.get("pdf_path"), row.get("xml_path")
     pdf_path = pdf_path if isinstance(pdf_path, str) else None   # NaN / None -> None
@@ -186,19 +197,20 @@ def article_text(row: dict, source: str = "both") -> str:
     if xml_path and source in ("xml", "both", "xml_first"):
         xml = extract_xml_text(xml_path)
     if source == "xml_first":
-        return clean_text(xml) if xml else clean_text(pdf)
-    return clean_text(" \n ".join(t for t in (pdf, xml) if t))
+        return clean_text(xml if xml else pdf, repair_dois)
+    return clean_text(" \n ".join(t for t in (pdf, xml) if t), repair_dois)
 
 
 def load_texts(articles: pd.DataFrame, source: str = "both",
-               cache_path: str | Path | None = None, verbose: bool = True) -> dict[str, str]:
+               cache_path: str | Path | None = None, verbose: bool = True,
+               repair_dois: bool = False) -> dict[str, str]:
     """Extract (and optionally cache as JSON) the text of every article."""
     if cache_path and Path(cache_path).exists():
         return json.loads(Path(cache_path).read_text())
     texts, t0 = {}, time.time()
     for i, row in enumerate(articles.itertuples(index=False), 1):
         try:
-            texts[row.article_id] = article_text(row._asdict(), source)
+            texts[row.article_id] = article_text(row._asdict(), source, repair_dois)
         except Exception as e:  # a broken file must not stop the pipeline
             print(f"[warn] {row.article_id}: {e}")
             texts[row.article_id] = ""
@@ -221,3 +233,51 @@ def reference_start(text: str) -> int:
     half = len(text) // 2
     starts = [m.start() for m in _REF_HEADER.finditer(text) if m.start() > half]
     return starts[-1] if starts else len(text)
+
+
+# --------------------------------------------------------------------------- #
+# Assignment 2: hand-crafted features of every mention
+# --------------------------------------------------------------------------- #
+PRIMARY_CUES = re.compile(
+    r"\b(?:we (?:have )?(?:deposited|submitted|uploaded|archived|generated|collected|sequenced|produced)"
+    r"|(?:have|has|were|was|are|is) (?:been )?(?:deposited|archived|uploaded|submitted)"
+    r"|data (?:are|is) (?:openly |publicly |freely )?available"
+    r"|data availability|data accessibility|this study|present study|our data)\b", re.I)
+SECONDARY_CUES = re.compile(
+    r"\b(?:(?:downloaded|retrieved|obtained|acquired|extracted|accessed) from"
+    r"|previously (?:published|described|reported|generated)"
+    r"|publicly available|were used|we (?:used|reused|re-?analy[sz]ed|analy[sz]ed)"
+    r"|database|et al\.)", re.I)
+DATA_SECTION = re.compile(r"data (?:availability|accessibility|access)|availability of data|accession (?:number|code)s?",
+                          re.I)
+ANY_ID = re.compile(r"\b10\.\d{4,9}/|\b[A-Z]{1,6}[_-]?\d{4,}")
+
+MENTION_FEATURES = ["in_references", "rel_pos", "n_mentions", "n_ids_window", "primary_cues", "secondary_cues",
+                    "data_section", "same_publisher", "versioned"]
+
+
+def add_mention_features(cands: pd.DataFrame) -> pd.DataFrame:
+    """Numeric features per mention, computed only from the text (no labels are used).
+
+    * n_mentions      how often the identifier occurs in the article
+    * n_ids_window    how many identifiers appear in the context window (long ID lists, tables)
+    * primary_cues / secondary_cues   cue phrases found in the EDA (Assignment 1, Section 3.8)
+    * data_section    a "data availability" / "accession number" phrase is nearby
+    * same_publisher  the DOI prefix equals the prefix of the article's own DOI (journal supplements)
+    * versioned       the DOI ends with a version suffix such as ".v1"
+    """
+    out = cands.copy()
+    if out.empty:
+        for c in MENTION_FEATURES[2:]:
+            out[c] = pd.Series(dtype=float)
+        return out
+    out["n_mentions"] = out.groupby(["article_id", "dataset_id"])["dataset_id"].transform("size")
+    ctx = out["context"].astype(str)
+    out["n_ids_window"] = ctx.map(lambda t: len(ANY_ID.findall(t)))
+    out["primary_cues"] = ctx.map(lambda t: len(PRIMARY_CUES.findall(t)))
+    out["secondary_cues"] = ctx.map(lambda t: len(SECONDARY_CUES.findall(t)))
+    out["data_section"] = ctx.map(lambda t: int(bool(DATA_SECTION.search(t))))
+    art_prefix = out["article_id"].str.extract(r"^(10\.\d{4,9})_")[0]
+    out["same_publisher"] = ((out["kind"] == "DOI") & (out["pattern"] == art_prefix)).astype(int)
+    out["versioned"] = out["dataset_id"].str.contains(r"\.v\d+$", regex=True).astype(int)
+    return out
