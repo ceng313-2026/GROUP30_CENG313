@@ -145,6 +145,9 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 09-11-2026 | Ümmügülsüm Çiftçi | Kaggle results added to README (public 0.480, private 0.319) |
 | 13-11-2026 | Ümmügülsüm Çiftçi | Notebook restructured into the 7 required sections: problem definition, data overview, preprocessing, interpretation of every plot, conclusion |
 | 02-12-2026 | Ümmügülsüm Çiftçi | updated data and utils |
+| 04-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook started: goal, setup, recall ceiling of the improved candidates |
+| 06-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook: mention features of Stage 2 compared by class |
+| 09-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook: context classifier and first comparison with B0 |
 
 
 
