@@ -148,7 +148,7 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 04-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook started: goal, setup, recall ceiling of the improved candidates |
 | 06-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook: mention features of Stage 2 compared by class |
 | 09-12-2026 | Ümmügülsüm Çiftçi | Assignment 2 notebook: context classifier and first comparison with B0 |
-
+| 13-12-2026 | Ayça Yalçın | Updated models in src/models.py |
 
 
 ## Kaggle submission history
