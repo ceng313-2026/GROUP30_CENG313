@@ -151,6 +151,7 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 13-12-2026 | Ayça Yalçın | Updated models in src/models.py |
 | 17-12-2026 | Ayça Yalçın | Added error breakdown analysis cell for proposed context classifier in `assignment2_solution.ipynb` |
 | 21-12-2026 | Ayça Yalçın | Added sample FP/FN inspection cell for proposed context classifier in `assignment2_solution.ipynb` |
+| 21-12-2026 | Ayça Yalçın | Added predicted type distribution check cell in `assignment2_solution.ipynb` |
 ## Kaggle submission history
 
 | Date | Notebook version | Model | Public LB | Private LB |
