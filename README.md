@@ -154,6 +154,7 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 21-12-2026 | Ayça Yalçın | Added predicted type distribution check cell in `assignment2_solution.ipynb` |
 | 22-12-2026 | Ayça Yalçın | Added gold vs. predicted type distribution comparison cell in `assignment2_solution.ipynb` |
 | 25-12-2026 | Ayça Yalçın | Added TP/FP/FN breakdown bar chart for proposed context classifier in `assignment2_solution.ipynb` |
+| 25-12-2026 | Ayça Yalçın | Added error ratio summary cell for proposed context classifier in `assignment2_solution.ipynb` |
 ## Kaggle submission history
 
 | Date | Notebook version | Model | Public LB | Private LB |
