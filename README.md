@@ -157,6 +157,7 @@ submit that version. PyMuPDF is not available offline on Kaggle, so PDF text is 
 | 25-12-2026 | Ayça Yalçın | Added error ratio summary cell for proposed context classifier in `assignment2_solution.ipynb` |
 | 26-12-2026 | Ayça Yalçın | Added FP/FN error balance summary cell for proposed context classifier in `assignment2_solution.ipynb` |
 | 27-12-2026 | Ayça Yalçın | Added concise error-balance takeaway cell for proposed context classifier in `assignment2_solution.ipynb` |
+| 29-12-2026 | Ayça Yalçın | Added error-analysis sanity check cell for proposed context classifier in `assignment2_solution.ipynb` |
 
 ## Kaggle submission history
 
